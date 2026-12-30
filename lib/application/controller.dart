@@ -7,15 +7,16 @@ final ledger = AsyncNotifierProvider<Ledger, List<Book>>(Ledger.new);
 
 class Ledger extends AsyncNotifier<List<Book>> {
   bool _busy = false;
-
   @override
   Future<List<Book>> build() => ref.watch(repository).load();
-
-  Future<void> _commit(List<Book> next) async {
+  Future<void> _commit(
+    List<Book> next,
+    Future<void> Function(Repository) persist,
+  ) async {
     if (_busy) throw StateError('busy');
     _busy = true;
     try {
-      await ref.read(repository).save(next);
+      await persist(ref.read(repository));
       state = AsyncData(List.unmodifiable(next));
     } finally {
       _busy = false;
@@ -24,27 +25,27 @@ class Ledger extends AsyncNotifier<List<Book>> {
 
   Future<void> book(int? id, String? name) async {
     final books = state.requireValue;
-    if (name != null &&
-        (name.trim().isEmpty ||
+    final trimmed = name?.trim();
+    if (trimmed != null &&
+        (trimmed.isEmpty ||
             books.any(
               (b) =>
-                  b.id != id &&
-                  b.name.toLowerCase() == name.trim().toLowerCase(),
+                  b.id != id && b.name.toLowerCase() == trimmed.toLowerCase(),
             ))) {
       throw const FormatException();
     }
+    final key = id ?? DateTime.now().microsecondsSinceEpoch;
     await _commit([
-      if (id == null && name != null)
-        Book(DateTime.now().microsecondsSinceEpoch, name.trim(), []),
+      if (id == null && trimmed != null) Book(key, trimmed, []),
       for (final b in books)
         if (b.id != id)
           b
-        else if (name != null)
-          Book(b.id, name.trim(), b.entries),
-    ]);
+        else if (trimmed != null)
+          Book(b.id, trimmed, b.entries),
+    ], (db) => db.saveBook(key, trimmed));
   }
 
   Future<void> entry(int bookId, int id, Entry? item) => _commit([
     for (final b in state.requireValue) b.id == bookId ? b.change(id, item) : b,
-  ]);
+  ], (db) => db.saveEntry(bookId, id, item));
 }

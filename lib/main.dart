@@ -17,7 +17,13 @@ void main(List<String> args) {
   final i = args.indexOf('--screenshot');
   runApp(
     ProviderScope(
-      overrides: [repository.overrideWithValue(Local())],
+      overrides: [
+        repository.overrideWith((ref) {
+          final db = Local();
+          ref.onDispose(db.close);
+          return db;
+        }),
+      ],
       child: Resources(
         child: RepaintBoundary(key: boundary, child: const DailyApp()),
       ),

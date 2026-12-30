@@ -59,5 +59,6 @@ class Totals {
 
 abstract interface class Repository {
   Future<List<Book>> load();
-  Future<void> save(List<Book> books);
+  Future<void> saveBook(int id, String? name);
+  Future<void> saveEntry(int bookId, int id, Entry? item);
 }
